@@ -41,11 +41,19 @@ class Batches(Shape):
             [],
         )
         n = len(batch)
-        for r in waiting[n : 2 * n]:
-            if fuller := layout.place([*batch, r], *sizes):
-                batch = fuller
-            else:
-                left.append(r)
+        if n < len(waiting):
+            free = self.slots * self.spans - sum(layout.item_spans(r, self.spans, self.extra) for r in batch)
+            # Gaps can be too small even when their sum suffices. Until the batch changes,
+            # place gives the same answer for every candidate of a given size.
+            failed = set()
+            for r in waiting[n : 2 * n]:
+                need = layout.item_spans(r, self.spans, self.extra)
+                if need <= free and need not in failed and (fuller := layout.place([*batch, r], *sizes)):
+                    batch, free = fuller, free - need
+                    failed.clear()
+                else:
+                    failed.add(need)
+                    left.append(r)
         return [*layout.lines(batch)], left + waiting[2 * n :]
 
 
