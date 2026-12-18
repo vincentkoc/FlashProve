@@ -5,6 +5,7 @@
 PYTHONPATH=. python3 run/tests/fill.py
 """
 
+import tracemalloc
 from random import choice, randint
 
 from batches import Batches
@@ -62,6 +63,17 @@ for spans, longest in [(48, 32), (32, 32), (12, 8), (8, 8), (1, 1)] * 200:
     places = layout(shape, FILLER, [len(r["reply"]) + 1 for r in requests[::2]])
     batches, left = deal([r | {"turn": 0} for r in requests], places, len(requests) + 1, shape, FILLER)
     assert not left and (spans == 1 or len({*layouts(batches, requests, shape)}) == 1)
+
+# A trial for eight 8K slots starts with 1,024 prompts. Lists of their tokens alone would take 64 MiB.
+shape = shape_of(1, 8, 256, 256)
+tracemalloc.start()
+tracemalloc.reset_peak()
+before, _ = tracemalloc.get_traced_memory()
+places = layout(shape, FILLER, [8192 - shape.extra])
+_, peak = tracemalloc.get_traced_memory()
+tracemalloc.stop()
+assert places == [(256, 256 * i) for i in range(8)]
+assert peak - before < 8 * 2**20, peak - before
 
 shape = shape_of(1, 4, 8, 8)
 longest = [
