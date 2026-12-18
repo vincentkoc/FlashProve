@@ -84,6 +84,21 @@ def site():
     return "1" * 64, "2" * 64, folder_sum(top / "kit"), ask.text_sum(public.parent / "text")
 
 
+def load_turn():
+    prompts, out = top / "prompts", top / "turn"
+    turn = "loads", "turn", prompts, public.parent / "text"
+    lay(prompts, json.dumps("x" * 1024).encode())
+    run(*turn, 1, 1, out, code=1, says="32 tokens")
+    lay(prompts, prompts.read_bytes() + b'\n"Hi"\n"Bye"\n')
+    for count, clients in (1, 0), (0, 1):
+        run(*turn, count, clients, out, code=1, says="positive")
+    run(*turn, "many", 1, out, code=1, says="integers")
+    assert not out.exists()
+    run(*turn, 3, 2, out, "drawn")
+    assert ask.lines(out / "0") == [{"text": "Hi", "temperature": 1}] * 2
+    assert ask.lines(out / "1") == [{"text": "Bye", "temperature": 1}]
+
+
 def turn(replies={}, batches=1, late=0, pace=600, **told):
     names = [os.urandom(32).hex() for _ in range(batches)]
     for name in names:
@@ -733,6 +748,7 @@ with tempfile.TemporaryDirectory() as top:
     public, spool, home = top / "site/public", top / "spool", top / "home"
     os.environ["XDG_STATE_HOME"] = str(top / "state")
     out, pins = begun(spool) / "out", site()
+    load_turn()
     lay(spool / "hands/letter", b"no sheet")
     run("door", top / "site", top / "kit", "--add", "client", "ann", top / "none", code=1, says="wasn't begun")
     (begun(top / "linked") / "hands").symlink_to(top / "kit")
