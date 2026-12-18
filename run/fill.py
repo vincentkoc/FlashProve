@@ -56,10 +56,11 @@ def layout(shape, filler, lengths=(), least=0):
         return [(1, number) for number in range(shape.slots >> bool(shape.ahead))]
     lengths = lengths or [*range(least, most := 32 * shape.longest - shape.extra), *[most] * (most - least)]
     needs = [shape.longest, *sorted((min((n + shape.extra + 31) // 32, shape.longest) for n in lengths), reverse=True)]
+    # place and filled only need prompt lengths. Avoid allocating thousands of tokens per trial request.
     placed = lambda n: place(
         [
             filler
-            | {"prompt": [0] * (32 * max(needs[i * len(needs) // n * (8 * i >= shape.slots)], 2) - 1), "reply": [1]}
+            | {"prompt": range(32 * max(needs[i * len(needs) // n * (8 * i >= shape.slots)], 2) - 1), "reply": [1]}
             for i in range(n)
         ],
         shape.slots,
