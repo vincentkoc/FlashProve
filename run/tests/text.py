@@ -107,6 +107,23 @@ for more, why in (
 steer, held = samples.rows(chat, ["No " * 20 + str(i) for i in range(60)], 64)
 assert len(steer) == len(held["own"]) == 8 and 300 in steer[0] and 9 not in steer[0]
 assert not {*samples.texts(0)["prose"]} & {*samples.texts(1)["prose"]}
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder, "samples")
+    pair = ["one\u2028two\u0085three", "four\u2029five\nsix"]
+    path.write_bytes(b"\r\n".join(json.dumps(x, ensure_ascii=False).encode() for x in pair))
+    assert samples.read(path) == pair
+    for given, why in (
+        ('"ask"', "line 1: missing a reply"),
+        ('"ask"\n42', "line 2: expected a JSON string"),
+        ('"ask"\n"bad', "line 2, column 1: invalid JSON"),
+    ):
+        path.write_text(given)
+        try:
+            samples.read(path)
+        except SystemExit as e:
+            assert why in str(e)
+        else:
+            raise AssertionError(given)
 assert "tokenizer.json is missing" in text.refusal(Path("/nowhere"))
 assert choice(np.arange(21.0), {"seed": "00" * 32, "temperature": 1}, 0, np.array(table())) == 20
 with tempfile.TemporaryDirectory() as folder:
