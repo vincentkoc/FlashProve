@@ -4,6 +4,7 @@
 
 import re
 import sys
+from itertools import zip_longest
 
 
 def read(path):
@@ -18,7 +19,7 @@ def differences(cpu_trace, other_trace, *proofs):
         found.append("the traces have no line in common")
     for key, value in ours.items():
         if theirs.get(key, value) != value and len(found) < 3:
-            cards = [card for card, x in enumerate(value) if [x] != theirs[key][card : card + 1]]
+            cards = [card for card, (x, y) in enumerate(zip_longest(value, theirs[key])) if x != y]
             what = "the transcript differs" if key[2] == "=" else f"{key[2]} differs on cards {cards}"
             found.append(f"line {key[0]} ({key[1]}): {what}")
     if proofs:
