@@ -26,6 +26,7 @@ python3 tests/link.py 2 | says ok; python3 tests/twin.py $D | says ok
 python3 tests/binary.py --dir $D --verifier verifier/target/release/verifier
 python3 tests/binary.py --run 8 --dir $D --verifier verifier/target/release/verifier
 python3 tests/ops.py clear --cards 2 --dir $D; python3 tests/ops.py bare --dir $D --verifier $PWD/verifier/target/release/verifier; python3 tests/put_off.py $D | says ok; for x in 1 2; do printf '1 sum a b %016d\n1 sum a c %016d\n' $x 3 > $D/$x; done; { python3 cpu/diff.py $D/1 $D/2 || :; } | grep 'a b differs'
+printf '1 sum a b %016d\n' 1 > $D/one; printf '1 sum a b %016d %016d\n' 1 2 > $D/two; { python3 cpu/diff.py $D/one $D/two || :; } | grep -Fx 'line 1 (sum): a b differs on cards [1]'
 tick --cards 1; second
 tick --cards 2; python3 tests/form.py $D | says ok
 tick --cards 8
