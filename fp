@@ -243,7 +243,7 @@ def commit(keys, weights, site, *words):
 if __name__ == "__main__":
     command, *words = sys.argv[1:] or ["-h"]
     sys.excepthook = lambda *why: os._exit(sys.__excepthook__(*why) or 3)  # Python's own code 1 would read as a no.
-    sheltered(ROOT, stop=start.WARN)
+    start.begin(command, __doc__)
     helps = {"-h", "--help"} & {*words}
     if command in ("check", "digest", "fits", "spec", "lower", "full"):
         start.need("machine numpy")
