@@ -172,6 +172,13 @@ def turns(item):
     return item.get("turns", [item])
 
 
+def item_spans(item, spans, extra):
+    """The space an item takes in one slot, counting shared spans only once."""
+    if "turns" in item:
+        return min(sum(spans_of(r, extra) for r in item["turns"]), spans)
+    return min(spans_of(item, extra), spans)
+
+
 def nest(requests, longest, extra):
     """Makes one item {"turns": [...]} of a chat's turns, as far as each goes on from the one before and all fit so many spans."""
     items, latest = [], {}
@@ -258,7 +265,7 @@ def in_halves(needs, slots, half):
 
 def place(requests, slots, spans, extra, longest=None):
     """Gives each request or item, the longest first, the fullest slot that has room. Returns them with their numbers, or None."""
-    needs = [min(sum(spans_of(r, extra) for r in turns(item)), spans) for item in requests]
+    needs = [item_spans(item, spans, extra) for item in requests]
     if spans == 2 * (longest or spans):
         starts = in_halves(needs, slots, longest)
         return starts and [r | {"number": start, "extra": extra} for r, start in zip(requests, starts)]

@@ -53,4 +53,4 @@ python3 tests/vouched.py $D | says ok
 python3 tests/shares.py $D | says ok
 python3 tests/laid.py $D | says ok
 python3 tests/instructions.py; python3 tests/options.py; python3 tests/keyed.py
-python3 tests/rule.py | says ok; python3 run/tests/text.py | says ok; python3 run/tests/door.py | says passed; python3 run/tests/admit.py; python3 run/tests/master.py | says ok; python3 run/tests/silent.py | says ok; python3 run/tests/fill.py
+python3 tests/rule.py | says ok; python3 run/tests/text.py | says ok; python3 run/tests/door.py | says passed; python3 run/tests/admit.py; python3 run/tests/master.py | says ok; python3 run/tests/silent.py | says ok; python3 run/tests/fill.py; python3 tests/batch_gaps.py
