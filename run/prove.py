@@ -17,6 +17,7 @@ import os
 import shutil
 import signal
 import sys
+from collections import defaultdict
 from operator import itemgetter
 from pathlib import Path
 
@@ -40,12 +41,29 @@ def written(r):
     return hashed("written", *itemgetter(*KEYS)(r))
 
 
+def ordered_receipts(requests, receipts):
+    """One receipt or None per request, in the order the verifier asked for them."""
+    fields = itemgetter(*KEYS)
+
+    def key(r):
+        prompt, reply, seed, temperature = fields(r)
+        return tuple(prompt), tuple(reply), seed, temperature
+
+    # Pop the earliest unmatched request so duplicates take receipts in file order.
+    waiting, found = defaultdict(list), [None] * len(requests)
+    for i in reversed(range(len(requests))):
+        waiting[key(requests[i])].append(i)
+    for r in receipts:
+        if positions := waiting.get(key(r)):
+            found[positions.pop()] = r
+    return found
+
+
 def release(folder, batch, keep, name):
     shutil.copytree(o.site / "public/keep", (out := part / "verifier") / "keep", copy_function=shutil.copyfile)
     [shutil.copyfile(x, out / "keep" / x.name) for x in links_of(keep)]
     [shutil.copyfile(x, out / x.name) for x in map(folder.joinpath, ("proof", "layout", "room", "total")) if x.exists()]
-    receipts, same = lines(folder / "receipts"), itemgetter(*KEYS)
-    found = [receipts.pop(at.index(same(r))) if same(r) in (at := [*map(same, receipts)]) else None for r in asked]
+    found = ordered_receipts(asked, lines(folder / "receipts"))
     add(part / "verifier/receipts", filter(None, found))
     [print(f"Line {i} gets no receipt, since the spec lists no score that holds.") for i, x in enumerate(found, 1) if not x]
     [os.utime(x, (0, 0)) for x in part.rglob("*")]  # Dates would tell how long it took.

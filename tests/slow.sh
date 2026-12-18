@@ -58,7 +58,7 @@ alone python3 run/tests/same_copy.py $D fastest --linked | says ok
 alone python3 run/all.py toy $D/j --version fastest --judges 16; alone python3 run/all.py toy $D/s --version fastest --judge $D/j/site
 python3 tests/row.py toys $D; for x in $D/*/proof.jsonl $D/class/?/{proof,ranges}.jsonl; do python3 -m plan.unwritten $x; done; for x in exact chats whole bare; do python3 tests/row.py cpu $D $x; python3 tests/row.py judged $D cpu $x; done; python3 -m functions.ints.outcomes $D/chats/made/settings.json $D/chats/proof.jsonl; python3 tests/masks.py $D/{ten,exact}/{proof,ranges,0/guard,0/link}.jsonl; for x in exact chats; do python3 tests/masks.py $D/$x/proof.jsonl; done; ONLY='blanked|taken|neither' python3 tests/masks.py $D/class/1/proof.jsonl
 REACH=68 python3 tests/toy.py --large --layers 1; ONLY='two sums' python3 tests/masks.py out/toy-large/program
-python3 tests/kits.py $D; python3 run/tests/check.py $D $D/home
+python3 run/tests/receipts.py; python3 tests/kits.py $D; python3 run/tests/check.py $D $D/home
 python3 tests/fixes.py thin
 python3 tests/pins.py
 python3 tests/pins.py mixed
