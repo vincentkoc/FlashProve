@@ -95,13 +95,28 @@ def rows(chat, own=(), length=1024):
 
 
 def read(path):
-    return [*map(json.loads, Path(path).read_text().splitlines())] if path else []
+    if not path:
+        return []
+    samples = []
+    with Path(path).open(encoding="utf-8") as file:
+        for n, line in enumerate(file, 1):
+            try:
+                text = json.loads(line)
+            except json.JSONDecodeError as e:
+                sys.exit(f"{path}, line {n}, column {e.colno}: invalid JSON.")
+            if not isinstance(text, str):
+                sys.exit(f"{path}, line {n}: expected a JSON string.")
+            samples.append(text)
+    if len(samples) % 2:
+        sys.exit(f"{path}, line {len(samples)}: missing a reply.")
+    return samples
 
 
 if __name__ == "__main__":
     if "-h" in sys.argv or not sys.argv[2:]:
         sys.exit(print(__doc__) or 3 * ("-h" not in sys.argv))
+    own = read(*sys.argv[3:] or [None])
     Path(sys.argv[2]).mkdir(parents=True, exist_ok=True)
-    for name, made in zip(("steer", "held"), rows(Chat(sys.argv[1]), read(*sys.argv[3:] or [None]))):
+    for name, made in zip(("steer", "held"), rows(Chat(sys.argv[1]), own)):
         with open(Path(sys.argv[2], f"{name}.json"), "x") as file:
             json.dump(made, file)
