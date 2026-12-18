@@ -11,6 +11,7 @@ import time
 from argparse import Namespace as Made
 from collections import Counter, defaultdict, deque
 from pathlib import Path
+from unittest.mock import patch
 
 from batches import Batches
 from run import fill, service
@@ -101,3 +102,21 @@ with tempfile.TemporaryDirectory() as top:
     assert not service.read(json.dumps(line))[2] and service.read(json.dumps(line | {"booked": {}}))[2]
     service.chat.of = lambda _: exec("raise GeneratorExit")
     assert service.read(json.dumps(line))[2]
+
+# There are enough places for five requests in two batches, but only four hold at least four spans.
+room.shape = Made(slots=2, spans=8, extra=28)
+room.places = [(2, 0), (2, 2), (4, 4), (8, 8)]
+hall.counts[room] = 8
+waiting = [
+    dict(room=room.name, prompt=[1], reply=[2] * (32 * size - 29), seed=str(i), turn=i, temperature=0)
+    for i, size in enumerate([8, 8, 4, 4, 4])
+]
+with patch.object(fill, "deal", wraps=fill.deal) as deal:
+    batches, left = hall.deal(waiting, False)
+    assert len(batches) == 3 and not left
+    assert deal.call_count == 1, deal.call_count
+assert len(hall.deal(waiting, True)[0]) == 8
+assert hall.deal([], False) == ([], [])
+hall.alone = None
+[(_, batches)], left = hall.deal(waiting, False, ahead=[room.name] * 6)
+assert len(batches) == 2 and len(left) == 1
