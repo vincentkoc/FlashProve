@@ -47,21 +47,6 @@ ROOT = Path(__file__).resolve().parent
 LOGS, STORED = ROOT / "out/logs", ROOT / "examples/stored"
 CUTLASS = Path(os.environ.get("CUTLASS") or Path.home() / "cutlass")
 WARN = partial(print, "They could change what you run:", file=sys.stderr)
-MEMORY = min(
-    os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"),
-    *(int(x) for path in Path("/sys/fs/cgroup").glob("memory.max") for x in re.findall(r"\d+", path.read_text())),
-    2**60,
-)
-JOBS = str(min(len(os.sched_getaffinity(0)), max(8, MEMORY >> 33)))
-MAKE = f"flock Makefile make -j{JOBS}"  # A second call waits.
-BUILDS = {
-    "client": (".", "sh build.sh road proved", "rust"),
-    "verifier": (".", "sh build.sh verifier", "rust"),
-    "cpu": ("cpu", MAKE, "g++"),
-    "gpu": (".", f"{MAKE} CUTLASS={shlex.quote(str(CUTLASS))} build/prove", "g++ nvcc cutlass"),
-    "writer": (".", f"{MAKE} CUTLASS={shlex.quote(str(CUTLASS))} build/write", "g++ nvcc cutlass"),
-    "wasm": (".", "sh build.sh wasm", "rust"),
-}
 PASSED = "PATH", "HOME", "TMPDIR", "LANG"  # to make; build.sh drops what steers it
 ROUTES = {
     "example": "machine numpy rust",
@@ -91,7 +76,9 @@ def lacks(need):
     """What to do about it, or None if it is there."""
     match need:
         case "machine":
-            fits = platform.machine() in ("x86_64", "aarch64") and sys.version_info >= (3, 12)
+            fits = (
+                sys.platform == "linux" and platform.machine() in ("x86_64", "aarch64") and sys.version_info >= (3, 12)
+            )
             return None if fits else "Linux on x86-64 or arm64, and Python 3.12 or newer"
         case "numpy" | "torch" | "scipy" | "tokenizers" | "jinja2" | "transformers" | "ortools" | "z3":
             return None if find_spec(need) else f"the Python package {need}"
@@ -152,6 +139,13 @@ def need(words):
         sys.exit(3)
 
 
+def begin(command, doc):
+    sheltered(ROOT, stop=WARN)
+    if command in ("-h", "--help"):
+        usage(doc)
+    need("machine")
+
+
 def quietly(name, command, folder=ROOT, env=None):
     """Runs a long step with its output in a log, and shows that it is alive."""
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -186,6 +180,21 @@ def listed_cutlass():
 
 
 def build(*parts):
+    MEMORY = min(
+        os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"),
+        *(int(x) for path in Path("/sys/fs/cgroup").glob("memory.max") for x in re.findall(r"\d+", path.read_text())),
+        2**60,
+    )
+    JOBS = str(min(len(os.sched_getaffinity(0)), max(8, MEMORY >> 33)))
+    MAKE = f"flock Makefile make -j{JOBS}"  # A second call waits.
+    BUILDS = {
+        "client": (".", "sh build.sh road proved", "rust"),
+        "verifier": (".", "sh build.sh verifier", "rust"),
+        "cpu": ("cpu", MAKE, "g++"),
+        "gpu": (".", f"{MAKE} CUTLASS={shlex.quote(str(CUTLASS))} build/prove", "g++ nvcc cutlass"),
+        "writer": (".", f"{MAKE} CUTLASS={shlex.quote(str(CUTLASS))} build/write", "g++ nvcc cutlass"),
+        "wasm": (".", "sh build.sh wasm", "rust"),
+    }
     if not parts or {*parts} - BUILDS.keys():
         usage(f"The parts are {', '.join(BUILDS)}.")
     need(" ".join(dict.fromkeys(" ".join(BUILDS[part][2] for part in parts).split())))
@@ -300,7 +309,7 @@ def machine():
 
 if __name__ == "__main__":
     command, *words = sys.argv[1:] or ["machine"]
-    sheltered(ROOT, stop=WARN)
+    begin(command, __doc__)
     if os.environ.get("SUDO_UID"):
         print("Under sudo the builds and logs belong to root, and a later plain run can't replace them.")
     if {"-h", "--help"} & {command, *words}:

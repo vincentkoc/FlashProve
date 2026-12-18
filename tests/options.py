@@ -4,6 +4,8 @@
 
 import ast
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,4 +67,12 @@ if (ROOT / "run/long/fit.py").exists():  # It names the words of a fit without d
         if isinstance(node, ast.Dict) and all(isinstance(x, ast.Constant | ast.JoinedStr) or "str(" in ast.unparse(x) for x in node.values):
             keys = {x.value for x in node.keys if isinstance(x, ast.Constant)}
             assert keys <= taken or all(x.isupper() for x in keys), keys - taken
+for program in "start.py", "fp":
+    help_text = ast.get_docstring(ast.parse(read(program)), clean=False)
+    for flag in "-h", "--help":
+        call = subprocess.run([sys.executable, ROOT / program, flag], capture_output=True, text=True)
+        assert call.returncode == 0 and call.stdout.strip() == help_text.strip(), call.stderr
+    if sys.platform != "linux":
+        call = subprocess.run([sys.executable, ROOT / program, "machine"], capture_output=True, text=True)
+        assert call.returncode == 3 and call.stdout.startswith("MISSING: Linux"), call.stderr
 print("ok")
