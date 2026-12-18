@@ -5,10 +5,12 @@
 import json
 import os
 import sys
+from bisect import bisect_left
 from collections import Counter
 from contextlib import nullcontext
-from itertools import count, takewhile
+from itertools import takewhile
 
+from functions.ends.layout import spans_of
 from run import cache, fill, rooms
 from run.ask import lines
 from run.keeps import Kept
@@ -18,6 +20,21 @@ SPARE, EMPTY = (
     0.03,
     0.1,
 )  # A room is full with so many replies beyond it for each slot, and no more than this share left to fillers.
+
+
+def batches_needed(room, waiting, limit):
+    """The fewest batches that hold the waiting requests, up to the turn's limit."""
+    needs = Counter(min(spans_of(r, room.shape.extra), room.shape.spans) for r in waiting)
+    # fill.deal fills the smallest places first. For each size, all requests at least
+    # that large must fit in the places of that size or larger.
+    total = batches = 0
+    for size in sorted(needs, reverse=True):
+        total += needs[size]
+        places = len(room.places) - bisect_left(room.places, (size,))
+        if not places:
+            return limit
+        batches = max(batches, (total + places - 1) // places)
+    return min(batches, limit)
 
 
 class Hall:
@@ -84,8 +101,10 @@ class Hall:
             None,
         )
 
-    def dealt(self, room, waiting, number):
+    def dealt(self, room, waiting, number, fixed=True):
         own = [{key: x for key, x in r.items() if key != "room"} for r in waiting if r["room"] == room.name]
+        if not fixed:
+            number = batches_needed(room, own, number)
         batches, left = fill.deal(own, room.places, number, room.shape, room.filler)
         return batches, [r | {"room": room.name} for r in left]
 
@@ -120,13 +139,11 @@ class Hall:
         """Each room's batches, and the requests that are left. With 'fixed' the counts don't follow the load. AHEAD names the rooms of proofs that wait to leave."""
         if room := self.alone:
             most = max(self.counts[room] + more * (not self.judged), 0)
-            return next(x for n in count(most * fixed) if not (x := self.dealt(room, waiting, n))[1] or n == most)
+            return self.dealt(room, waiting, most, fixed)
         turn, left = [], []
         for room, most in filter(lambda x: x[1], self.counts.items()):
             most = max(most - ahead.count(room.name), 0)
-            batches, over = next(
-                x for n in count(most * fixed) if not (x := self.dealt(room, waiting, n))[1] or n == most
-            )
+            batches, over = self.dealt(room, waiting, most, fixed)
             turn, left = turn + [(room, batches)] * bool(batches), left + over
         return turn, left
 
