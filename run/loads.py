@@ -35,15 +35,23 @@ def put(path, lines):
 
 def turn(prompts, text, count, clients, out, kind=None):
     assert kind in (None, "drawn")
+    try:
+        count, clients = int(count), int(clients)
+    except ValueError:
+        sys.exit("COUNT and CLIENTS must be integers.")
+    if count < 1 or clients < 1:
+        sys.exit("COUNT and CLIENTS must be positive.")
     chat = Chat(text)
     fit = [
         x
         for x in (sum(groups().values(), []) if prompts == "-" else map(json.loads, open(prompts)))
         if len(chat.prompt(x)) <= chat.most - 32
     ]
-    lines = [(fit[j % len(fit)], 1 if kind else (j % len(fit) * 5 // 4 + j // len(fit)) % 2) for j in range(int(count))]
-    for k in range(int(clients)):
-        put(Path(out) / str(k), lines[k :: int(clients)])
+    if not fit:
+        sys.exit("No prompt leaves room for 32 tokens.")
+    lines = [(fit[j % len(fit)], 1 if kind else (j % len(fit) * 5 // 4 + j // len(fit)) % 2) for j in range(count)]
+    for k in range(clients):
+        put(Path(out) / str(k), lines[k::clients])
 
 
 def groups():
