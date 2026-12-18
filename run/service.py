@@ -238,15 +238,21 @@ def admit(full, ahead):
         with suppress(FileNotFoundError):
             found.add((path.lstat().st_mtime_ns, path.name))
     seen.intersection_update(found)
-    ready, end = Counter(), time.time() + 1
+    ready, total, end = set(), 0, time.time() + 1
     for lane, own in unwritten.items():
-        ready[lane[0]] += len(own) * free(lane, full, ahead)
+        if own and free(lane, full, ahead):
+            ready.add(lane[0])
+            total += len(own)
+    deferred = {account for account, _ in ahead}
     for came, name in sorted(found - seen):
-        if account_of(name) not in dict(ahead) and (ready.total() < writer.seats or not ready[account_of(name)]):
+        account = account_of(name)
+        if account not in deferred and (total < writer.seats or account not in ready):
             if time.time() > end:
                 return True
             seen.add((came, name))
-            ready[account_of(name)] += sum(full.isdisjoint(r["span"]) for r in take(came, name))
+            if added := sum(full.isdisjoint(r["span"]) for r in take(came, name)):
+                ready.add(account)
+                total += added
 
 
 def free(lane, full, ahead):
